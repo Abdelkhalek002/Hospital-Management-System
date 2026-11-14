@@ -9,7 +9,7 @@ class Admin extends Base {
 
   async create(data) {
     const photo = data.profile_photo_path ?? data.profile_photo ?? null;
-    const status = data.status ?? "active";
+    const status = data.status ? String(data.status).toLowerCase() : "active";
     const sql = `INSERT INTO admins (username, email, password, role, status, profile_photo_path) VALUES (?, ?, ?, ?, ?, ?)`;
     const result = await query(sql, [
       data.username,
@@ -49,6 +49,9 @@ class Admin extends Base {
     if ("is_active" in cleanData && !("status" in cleanData)) {
       cleanData.status = cleanData.is_active ? "active" : "inactive";
       delete cleanData.is_active;
+    }
+    if ("status" in cleanData && cleanData.status) {
+      cleanData.status = String(cleanData.status).toLowerCase();
     }
 
     Object.keys(cleanData).forEach((field) => {

@@ -38,28 +38,13 @@ class UserRepository extends Base {
   }
 
   async setOnline(id) {
-    if (this.table === "admins") {
-      const sql = `UPDATE admins SET status = 'active' WHERE id = ?`;
-      const result = await queryOne(sql, [id]);
-      return !!result;
-    }
-    const sql = `UPDATE users SET is_active = 1 WHERE id = ?`;
-    const result = await queryOne(sql, [id]);
-    return !!result;
+    // Preserved for backwards-compatibility; account active status is managed administratively
+    return true;
   }
 
   async setOffline(typeOrId, optionalId) {
-    const id = optionalId !== undefined ? optionalId : typeOrId;
-    const targetTable = optionalId !== undefined ? typeOrId : this.table;
-
-    if (targetTable === "admins" || targetTable === "super_admins") {
-      const sql = `UPDATE admins SET status = 'inactive' WHERE id = ?`;
-      const result = await queryOne(sql, [id]);
-      return !!result;
-    }
-    const sql = `UPDATE users SET is_active = 0 WHERE id = ?`;
-    const result = await queryOne(sql, [id]);
-    return !!result;
+    // Preserved for backwards-compatibility; account active status is managed administratively
+    return true;
   }
 
   async findByEmail(email) {

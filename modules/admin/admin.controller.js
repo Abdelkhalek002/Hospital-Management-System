@@ -10,6 +10,7 @@ import {
   toAdminResource,
   toAdminListResource,
 } from "./admin.resource.js";
+import { sanitizeRole, sanitizeStatus } from "./admin.validator.js";
 
 // Re-export helper for backward compatibility
 export const getAdminPhotoUrl = (req, photo) => formatAdminPhotoUrl(photo, req);
@@ -23,8 +24,8 @@ export const createOne = asyncHandler(async (req, res) => {
     username,
     email,
     password,
-    role,
-    status: status || "active",
+    role: sanitizeRole(role),
+    status: sanitizeStatus(status) || "ACTIVE",
     profile_photo_path: profile_photo || null,
   };
 
@@ -65,6 +66,8 @@ export const updateOne = asyncHandler(async (req, res) => {
   ];
   const data = pick(req.body, allowedFields);
   if (username) data.username = username;
+  if (data.role) data.role = sanitizeRole(data.role);
+  if (data.status !== undefined) data.status = sanitizeStatus(data.status);
   if (req.body.profile_photo !== undefined) {
     data.profile_photo_path = req.body.profile_photo;
   }

@@ -14,6 +14,8 @@ import * as emailVerificationService from "./email-verification/email-verificati
 import ApiError from "../../utils/api-error.js";
 import { StatusCode } from "../../utils/status-codes.js";
 import { UserType } from "../../utils/user-types.js";
+import { recordAuditLog } from "../../utils/audit-log.js";
+import { AuditAction } from "../../utils/audit-actions.js";
 
 const checkPassword = async function (candidatePassword, userPassword) {
   return await bcrypt.compare(candidatePassword, userPassword);
@@ -68,7 +70,7 @@ export const signup = async (studentData) => {
   };
 };
 
-export const login = async (userType, email, password) => {
+export const login = async (userType, email, password, meta = {}) => {
   // 1. Validate userType
   if (!Object.values(UserType).includes(userType)) {
     throw new ApiError("Invalid user type", StatusCode.BAD_REQUEST);
@@ -77,11 +79,35 @@ export const login = async (userType, email, password) => {
   const user = await new User(userType).findByEmail(email);
   if (!user) throw new ApiError("المستخدم غير موجود", StatusCode.NOT_FOUND);
 
+  const isAdminUser =
+    userType === UserType.ADMIN ||
+    userType === UserType.SUPER_ADMIN ||
+    Boolean(user?.role && user.role !== "USER");
+
   // 3. Compare passwords
   const matched = await checkPassword(password, user.password);
 
-  if (!matched)
+  if (!matched) {
+    if (isAdminUser) {
+      recordAuditLog({
+        adminId: user.id,
+        action: AuditAction.AUTH_ADMIN_LOGIN_FAILED,
+        entityType: "admin",
+        entityId: user.id,
+        status: "FAILED",
+        details: {
+          email: user.email,
+          role: user.role,
+          reason: "INVALID_PASSWORD",
+          message: "محاولة تسجيل دخول بكلمة مرور غير صحيحة",
+        },
+        ipAddress: meta?.ipAddress || null,
+        userAgent: meta?.userAgent || null,
+        method: "محاولة تسجيل دخول فاشلة لأدمن",
+      });
+    }
     throw new ApiError("كلمة المرور غير صحيحة", StatusCode.UNAUTHORIZED);
+  }
 
   // 4. Verify email verification status for regular users
   if (userType === UserType.USER && !user.verified) {
@@ -91,12 +117,39 @@ export const login = async (userType, email, password) => {
     );
   }
 
-  // 5. Sign token
+  // 5. Verify account active status for admins
+  const isInactive =
+    (user.status && user.status.toLowerCase() === "inactive") ||
+    user.is_active === false ||
+    user.is_active === 0;
+
+  if (isAdminUser && isInactive) {
+    recordAuditLog({
+      adminId: user.id,
+      action: AuditAction.AUTH_ADMIN_LOGIN_FAILED,
+      entityType: "admin",
+      entityId: user.id,
+      status: "FAILED",
+      details: {
+        email: user.email,
+        role: user.role,
+        reason: "ACCOUNT_INACTIVE",
+        message: "محاولة تسجيل دخول لحساب غير نشط أو موقوف",
+      },
+      ipAddress: meta?.ipAddress || null,
+      userAgent: meta?.userAgent || null,
+      method: "محاولة تسجيل دخول بحساب موقوف",
+    });
+
+    throw new ApiError(
+      "Your account is inactive or suspended. Please contact support.",
+      StatusCode.FORBIDDEN,
+    );
+  }
+
+  // 6. Sign token
   const token = signToken({ ...user, userType }, process.env.JWT_EXPIRE_TIME);
   const result = { user, token };
-
-  // 6. Change status to online
-  await new User(userType).setOnline(user.id);
 
   return result;
 };

@@ -27,7 +27,7 @@ export const protect = asyncHandler(async (req, res, next) => {
 
   const user = await authService.protect(token);
 
-  if (user.status === "inactive") {
+  if (user.status && user.status.toLowerCase() === "inactive") {
     return next(
       new ApiError(
         "Your account is inactive or suspended. Please contact support.",

@@ -67,13 +67,20 @@ export const signup = asyncHandler(async (req, res) => {
 //--------------------------------------LOGIN------------------------------------
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
-  let loginFn;
+  const ipAddress =
+    req?.headers?.["x-forwarded-for"]?.split(",")?.[0]?.trim() ||
+    req?.ip ||
+    req?.socket?.remoteAddress ||
+    null;
+  const userAgent = req?.headers?.["user-agent"]
+    ? String(req.headers["user-agent"]).substring(0, 255)
+    : null;
 
   const userLogin = async (userEmail, userPassword) =>
-    await authService.login(UserType.USER, userEmail, userPassword);
+    await authService.login(UserType.USER, userEmail, userPassword, { ipAddress, userAgent });
 
   const adminLogin = async (adminEmail, adminPassword) =>
-    await authService.login(UserType.ADMIN, adminEmail, adminPassword);
+    await authService.login(UserType.ADMIN, adminEmail, adminPassword, { ipAddress, userAgent });
 
   if (!email || !password) {
     return res.status(StatusCode.BAD_REQUEST).json({
@@ -82,14 +89,11 @@ export const login = asyncHandler(async (req, res) => {
     });
   }
 
-  if (
+  const loginFn =
     matchesDomain(email, process.env.SUPER_ADMIN_EMAIL_DOMAIN) ||
     matchesDomain(email, process.env.ADMIN_EMAIL_DOMAIN)
-  ) {
-    loginFn = adminLogin;
-  } else {
-    loginFn = userLogin;
-  }
+      ? adminLogin
+      : userLogin;
 
   const { token, user } = (await loginFn(email, password)) || {};
   if (!token) {
@@ -99,20 +103,12 @@ export const login = asyncHandler(async (req, res) => {
   res.cookie("jwt", token, getCookieOptions(req));
 
   if (user?.role && user?.role !== "USER") {
-    const ipAddress =
-      req?.headers?.["x-forwarded-for"]?.split(",")?.[0]?.trim() ||
-      req?.ip ||
-      req?.socket?.remoteAddress ||
-      null;
-    const userAgent = req?.headers?.["user-agent"]
-      ? String(req.headers["user-agent"]).substring(0, 255)
-      : null;
-
     recordAuditLog({
       adminId: user.id,
       action: AuditAction.AUTH_ADMIN_LOGIN,
       entityType: "admin",
       entityId: user.id,
+      status: "SUCCESS",
       details: { email: user.email, role: user.role },
       ipAddress,
       userAgent,
@@ -128,6 +124,7 @@ export const login = asyncHandler(async (req, res) => {
       username: user?.username,
       email: user?.email,
       role: user?.role,
+      status: user?.status ?? user?.is_active,
       permissions: rolePermissions[user?.role] || [],
     },
   });

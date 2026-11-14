@@ -137,59 +137,60 @@ async function main() {
     });
   }
 
-  // 7. Seed Admins (Super Admin and Staff)
+  // 7. Seed Admins (All roles from utils/roles.js)
   const defaultPassword = await bcrypt.hash("Test1234$", 12);
 
-  // Super Admin
-  await prisma.admins.upsert({
-    where: { email: "superadmin@hsh.com" },
-    update: {
-      password: defaultPassword,
-      role: roles.SUPER_ADMIN,
-      status: "ACTIVE",
-    },
-    create: {
+  const adminSeeds = [
+    {
       username: "superadmin",
       email: "superadmin@hsh.com",
-      password: defaultPassword,
       role: roles.SUPER_ADMIN,
-      status: "ACTIVE",
     },
-  });
-
-  // Medical Tests Manager
-  await prisma.admins.upsert({
-    where: { email: "tests_manager@hsh.com" },
-    update: {
-      password: defaultPassword,
-      role: roles.MEDICAL_TESTS_MANAGER,
-      status: "ACTIVE",
-    },
-    create: {
+    {
       username: "tests_manager",
       email: "tests_manager@hsh.com",
-      password: defaultPassword,
       role: roles.MEDICAL_TESTS_MANAGER,
-      status: "ACTIVE",
     },
-  });
-
-  // Counter Staff
-  await prisma.admins.upsert({
-    where: { email: "counter@hsh.com" },
-    update: {
-      password: defaultPassword,
-      role: roles.COUNTER,
-      status: "ACTIVE",
+    {
+      username: "medical_check_manager",
+      email: "medical_check_manager@hsh.com",
+      role: roles.MEDICAL_CHECK_MANAGER,
     },
-    create: {
+    {
       username: "counter_staff",
       email: "counter@hsh.com",
-      password: defaultPassword,
       role: roles.COUNTER,
-      status: "ACTIVE",
     },
-  });
+    {
+      username: "transfer_clerk",
+      email: "transfer_clerk@hsh.com",
+      role: roles.TRANSFER_CLERK,
+    },
+    {
+      username: "observer",
+      email: "observer@hsh.com",
+      role: roles.OBSERVER,
+    },
+  ];
+
+  for (const admin of adminSeeds) {
+    await prisma.admins.upsert({
+      where: { email: admin.email },
+      update: {
+        username: admin.username,
+        password: defaultPassword,
+        role: admin.role,
+        status: "ACTIVE",
+      },
+      create: {
+        username: admin.username,
+        email: admin.email,
+        password: defaultPassword,
+        role: admin.role,
+        status: "ACTIVE",
+      },
+    });
+  }
 
   // 8. Seed Sample Users (Students)
   const defaultLevel = (await prisma.levels.findFirst()) || { id: 1 };
@@ -227,14 +228,14 @@ async function main() {
   }
 
   let user2 = await prisma.users.findUnique({
-    where: { email: "mariam@fci.helwan.edu.eg" },
+    where: { email: "bedo@fci.helwan.edu.eg" },
   });
 
   if (!user2) {
     user2 = await prisma.users.create({
       data: {
-        username: "mariam",
-        email: "mariam@fci.helwan.edu.eg",
+        username: "bedo",
+        email: "bedo@fci.helwan.edu.eg",
         password: studentPassword,
         national_id: "30209151234568",
         nationality_id: defaultNationality.id,
@@ -267,14 +268,7 @@ async function main() {
     where: { clinic_name: { contains: "عظام" } },
   });
 
-  const badrHsp = await prisma.external_hospitals.findFirst({
-    where: { hospital_name: { contains: "بدر" } },
-  });
-  const may15Hsp = await prisma.external_hospitals.findFirst({
-    where: { hospital_name: { contains: "15 مايو" } },
-  });
-
-  // 10. Seed Reservation Requests (Medical Examinations & Transfers)
+  // 10. Seed Reservation Requests (Medical Examinations)
   const reservationsToSeed = [
     // --- Abdelkhalek reservations ---
     {
@@ -290,12 +284,6 @@ async function main() {
       exam_type: "NEW_EXAM",
       status: "ACCEPTED",
       date: new Date("2026-10-20T10:30:00.000Z"),
-      transfer: {
-        hospital_id: badrHsp ? badrHsp.id : 1,
-        transfer_reason: "إجراء أشعة بانوراما على الفك وعلاج عصب تخصصي",
-        notes: "يرجى التوجه لقسم جراحة الفم والأسنان مصطحباً الكارنيه الجامعي",
-        status: "accepted",
-      },
     },
     {
       user_id: user1.id,
@@ -310,12 +298,6 @@ async function main() {
       exam_type: "EMERGENCY",
       status: "ACCEPTED",
       date: new Date("2026-10-25T12:00:00.000Z"),
-      transfer: {
-        hospital_id: may15Hsp ? may15Hsp.id : 2,
-        transfer_reason: "اشتباه كسر في مشط القدم وإجراء أشعة مقطعية",
-        notes: "حالة طارئة تتطلب كشف عاجل",
-        status: "pending",
-      },
     },
     {
       user_id: user1.id,
@@ -324,7 +306,7 @@ async function main() {
       status: "ACCEPTED",
       date: new Date("2026-09-15T09:30:00.000Z"),
     },
-    // --- Mariam reservations ---
+    // --- bedo reservations ---
     {
       user_id: user2.id,
       clinic_id: eyeClinic ? eyeClinic.id : 2,
@@ -341,8 +323,8 @@ async function main() {
     },
   ];
 
-  for (const { transfer, ...examData } of reservationsToSeed) {
-    let exam = await prisma.reservations.findFirst({
+  for (const examData of reservationsToSeed) {
+    const exam = await prisma.reservations.findFirst({
       where: {
         user_id: examData.user_id,
         clinic_id: examData.clinic_id,
@@ -351,29 +333,9 @@ async function main() {
     });
 
     if (!exam) {
-      exam = await prisma.reservations.create({
+      await prisma.reservations.create({
         data: examData,
       });
-    }
-
-    if (transfer && exam) {
-      const existingTransfer = await prisma.transfers.findFirst({
-        where: {
-          reservation_id: exam.id,
-        },
-      });
-
-      if (!existingTransfer) {
-        await prisma.transfers.create({
-          data: {
-            reservation_id: exam.id,
-            hospital_id: transfer.hospital_id,
-            transfer_reason: transfer.transfer_reason,
-            notes: transfer.notes,
-            status: transfer.status,
-          },
-        });
-      }
     }
   }
 

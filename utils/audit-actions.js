@@ -23,6 +23,7 @@ export const AuditAction = Object.freeze({
 
   // Authentication
   AUTH_ADMIN_LOGIN: "AUTH.ADMIN_LOGIN",
+  AUTH_ADMIN_LOGIN_FAILED: "AUTH.ADMIN_LOGIN_FAILED",
   AUTH_PASSWORD_RESET: "AUTH.PASSWORD_RESET",
 
   // System Data
@@ -52,6 +53,7 @@ export const AuditActionLabels = Object.freeze({
   [AuditAction.ADMIN_DELETE]: "حذف ادمن",
 
   [AuditAction.AUTH_ADMIN_LOGIN]: "تسجيل دخول أدمن",
+  [AuditAction.AUTH_ADMIN_LOGIN_FAILED]: "محاولة تسجيل دخول فاشلة لأدمن",
   [AuditAction.AUTH_PASSWORD_RESET]: "إعادة تعيين كلمة المرور",
 
   [AuditAction.SYSTEM_DATA_CREATE]: "إضافة بيانات أساسية بالنظام",

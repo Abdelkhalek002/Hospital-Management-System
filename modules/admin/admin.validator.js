@@ -13,19 +13,57 @@ const validAdminRoles = [
 ];
 
 const roleMap = {
+  // Canonical backend enum values
   [roles.SUPER_ADMIN]: roles.SUPER_ADMIN,
   [roles.MEDICAL_TESTS_MANAGER]: roles.MEDICAL_TESTS_MANAGER,
   [roles.OBSERVER]: roles.OBSERVER,
   [roles.MEDICAL_CHECK_MANAGER]: roles.MEDICAL_CHECK_MANAGER,
   [roles.COUNTER]: roles.COUNTER,
   [roles.TRANSFER_CLERK]: roles.TRANSFER_CLERK,
+
+  // Standard case/format variations
   super_admin: roles.SUPER_ADMIN,
+  superadmin: roles.SUPER_ADMIN,
+
   medical_tests_manager: roles.MEDICAL_TESTS_MANAGER,
+  medicaltestsmanager: roles.MEDICAL_TESTS_MANAGER,
+
+  medical_check_manager: roles.MEDICAL_CHECK_MANAGER,
+  medicalcheckmanager: roles.MEDICAL_CHECK_MANAGER,
+
+  counter: roles.COUNTER,
+
+  transfer_clerk: roles.TRANSFER_CLERK,
+  transferclerk: roles.TRANSFER_CLERK,
+  transfer: roles.TRANSFER_CLERK,
+
   observer: roles.OBSERVER,
   viewer: roles.OBSERVER,
-  medical_check_manager: roles.MEDICAL_CHECK_MANAGER,
-  counter: roles.COUNTER,
-  transfer_clerk: roles.TRANSFER_CLERK,
+};
+
+export const sanitizeRole = (val) => {
+  if (typeof val === "string") {
+    const raw = val.trim();
+    if (roleMap[raw]) return roleMap[raw];
+    const key = raw.toLowerCase();
+    if (roleMap[key]) return roleMap[key];
+    const upperKey = raw.toUpperCase();
+    if (roleMap[upperKey]) return roleMap[upperKey];
+    const simplified = key.replace(/[-_\s]/g, "");
+    if (roleMap[simplified]) return roleMap[simplified];
+    return val;
+  }
+  return val;
+};
+
+export const sanitizeStatus = (val) => {
+  if (val === true || val === 1 || val === "1") return "ACTIVE";
+  if (val === false || val === 0 || val === "0") return "INACTIVE";
+  if (typeof val === "string") {
+    const upper = val.trim().toUpperCase();
+    if (upper === "ACTIVE" || upper === "INACTIVE") return upper;
+  }
+  return val;
 };
 
 export const addNewAdminValidator = [
@@ -54,21 +92,14 @@ export const addNewAdminValidator = [
   body("role")
     .notEmpty()
     .withMessage("role is required")
-    .customSanitizer((val) => {
-      if (typeof val === "string") {
-        const key = val.trim().toLowerCase();
-        const upperKey = val.trim().toUpperCase();
-        return roleMap[upperKey] || roleMap[key] || roleMap[val] || val;
-      }
-      return val;
-    })
+    .customSanitizer(sanitizeRole)
     .isIn(validAdminRoles)
     .withMessage("Invalid admin role"),
   body("status")
     .optional()
-    .customSanitizer((val) => (typeof val === "string" ? val.toLowerCase() : val))
-    .isIn(["active", "inactive"])
-    .withMessage("Invalid status value (active, inactive)"),
+    .customSanitizer(sanitizeStatus)
+    .isIn(["ACTIVE", "INACTIVE"])
+    .withMessage("Invalid status value (ACTIVE, INACTIVE)"),
   body("profile_photo").optional(),
   handleValidationErrors,
 ];
@@ -101,21 +132,14 @@ export const updateAdminValidator = [
     .optional()
     .notEmpty()
     .withMessage("role cannot be empty")
-    .customSanitizer((val) => {
-      if (typeof val === "string") {
-        const key = val.trim().toLowerCase();
-        const upperKey = val.trim().toUpperCase();
-        return roleMap[upperKey] || roleMap[key] || roleMap[val] || val;
-      }
-      return val;
-    })
+    .customSanitizer(sanitizeRole)
     .isIn(validAdminRoles)
     .withMessage("Invalid admin role"),
   body("status")
     .optional()
-    .customSanitizer((val) => (typeof val === "string" ? val.toLowerCase() : val))
-    .isIn(["active", "inactive"])
-    .withMessage("Invalid status value (active, inactive)"),
+    .customSanitizer(sanitizeStatus)
+    .isIn(["ACTIVE", "INACTIVE"])
+    .withMessage("Invalid status value (ACTIVE, INACTIVE)"),
   body("profile_photo").optional(),
   handleValidationErrors,
 ];
