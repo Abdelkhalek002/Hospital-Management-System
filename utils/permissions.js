@@ -51,6 +51,7 @@ export const rolePermissions = Object.freeze({
 
   [roles.COUNTER]: [
     permissions.USERS_READ,
+    permissions.USERS_WRITE,
     permissions.RESERVATIONS_READ,
     permissions.RESERVATIONS_WRITE,
     permissions.TRANSFERS_WRITE,

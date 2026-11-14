@@ -70,11 +70,11 @@ export const getAll = asyncHandler(async (req, res) => {
   }
 
   const generalSearch = req.query.search || req.query.searchKey || req.query.q;
-    if (!searchValue && generalSearch) {
-      searchKey = 'username';
-      searchValue = generalSearch;
-    }
-    const documentStatus = req.query.document_status || req.query.status || null;
+  if (!searchValue && generalSearch) {
+    searchKey = 'username';
+    searchValue = generalSearch;
+  }
+  const documentStatus = req.query.document_status || req.query.status || null;
   const filters = {
     faculty_id: req.query.faculty_id || null,
     level_id: req.query.level_id || null,
@@ -205,4 +205,31 @@ export const resubmitDocuments = asyncHandler(async (req, res) => {
     result,
   });
 });
+
+export const sendMailMessage = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const adminId = req.user?.id;
+  const { message, subject } = req.body;
+  const updated = await service.sendMailMessage(id, {
+    message,
+    subject,
+    adminId,
+  });
+  const result = toAdminUserResource(updated, req);
+
+  logAction(req, {
+    action: AuditAction.USER_SEND_MESSAGE,
+    entityType: "user",
+    entityId: id,
+    details: { message, subject },
+    method: "إرسال رسالة بريد إلكتروني للمستخدم",
+  });
+
+  return res.status(StatusCode.OK).json({
+    status: "success",
+    message: "تم إرسال الرسالة إلى البريد الإلكتروني للمستخدم بنجاح",
+    result,
+  });
+});
+
 

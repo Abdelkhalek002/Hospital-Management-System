@@ -125,6 +125,9 @@ export class Email {
   async sendTransferNotification() {
     await this.send("transfer-notification", "تفاصيل تحويل طلب الكشف الطبي لمستشفى خارجية - مستشفى جامعة حلوان");
   }
+  async sendUserMessage(subject = "رسالة جديدة من إدارة مستشفى جامعة حلوان") {
+    await this.send("user-message", subject);
+  }
 }
 
 // ACTIVATE USER ACCOUNT
@@ -205,6 +208,20 @@ export const sendTransferNotificationMail = async (user, transferDetails = {}) =
     notes: transferDetails.notes || "لا توجد ملاحظات إضافية",
   }).sendTransferNotification();
 };
+
+// SEND DIRECT MESSAGE TO USER
+export const sendUserDirectMail = async (
+  user,
+  message,
+  subject = "رسالة من إدارة مستشفى جامعة حلوان",
+) => {
+  const portalUrl = `${process.env.CLIENT_URL || "http://localhost:3000"}`;
+  await new Email(user, portalUrl, null, {
+    message,
+    subject,
+  }).sendUserMessage(subject);
+};
+
 
 
 

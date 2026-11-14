@@ -3,7 +3,7 @@ import express from "express";
 import * as controller from "./user.controller.js";
 import * as authMiddleware from "../../middlewares/auth.middleware.js";
 import * as fileUploader from "../../middlewares/file-upload.middleware.js";
-import { updateValidator } from "./user.validator.js";
+import { updateValidator, sendMailMessageValidator } from "./user.validator.js";
 import { restrictToUser, protect, hasPermission } from "../../middlewares/auth.middleware.js";
 import { permissions } from "../../utils/permissions.js";
 
@@ -50,6 +50,13 @@ router.patch(
   "/:id/reject",
   hasPermission(permissions.USERS_WRITE),
   controller.rejectDocuments,
+);
+
+router.post(
+  "/:id/send-message",
+  hasPermission(permissions.USERS_WRITE),
+  sendMailMessageValidator,
+  controller.sendMailMessage,
 );
 
 export default router;

@@ -138,35 +138,81 @@ export const toAdminReservationsListResource = (items = [], req = null) => {
 };
 
 // ==========================================
-// 4. Single Emergency Reservation by ID (adminViewRequest)
+// 4. Admin Single Reservation by ID (adminViewRequest)
 // ==========================================
-export const toSingleEmergencyReservationResource = (item, req = null) => {
+export const toAdminReservationResource = (item, req = null) => {
   if (!item) return null;
   const row = Array.isArray(item) ? item[0] : item;
   if (!row) return null;
 
   const rawImage = row.user_image_path || row.user_image_file || row.userImage;
   const userImgUrl = formatImageUrl(rawImage, req);
+  const patientName =
+    row.patient_name || row.Name || row.user_name || row.student_name || row.username || null;
+  const nationalId = row.national_id != null ? String(row.national_id) : null;
+  const phoneNumber = row.phone_number || row.user_phone || null;
+  const userId = row.user_id ?? row.student_id ?? null;
 
   return {
     id: row.id,
     emergencyUser_id: row.id,
-    name: row.patient_name || row.Name || row.user_name || row.username,
-    nationalId: row.national_id != null ? String(row.national_id) : null,
-    phoneNumber: row.phone_number || null,
+    name: patientName,
+    patientName,
+    nationalId,
+    phoneNumber,
     clinicId: row.clinic_id,
     clinicName: row.clinic_name,
-    levelId: row.level_id,
-    facultyId: row.faculty_id,
-    govId: row.gov_id,
-    nationalityId: row.nationality_id,
+    levelId: row.level_id ?? null,
+    levelName: row.level_name ?? null,
+    facultyId: row.faculty_id ?? null,
+    facultyName: row.faculty_name ?? null,
+    govId: row.gov_id ?? null,
+    govName: row.gov_name ?? null,
+    nationalityId: row.nationality_id ?? null,
+    nationalityName: row.nationality_name ?? null,
     time: row.date,
     date: row.date,
-    examType: row.exam_type,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    examType: row.exam_type ?? row.examType,
     status: row.status,
     userImage: userImgUrl,
+
+    user: {
+      id: userId,
+      user_id: userId,
+      student_id: userId,
+      name: patientName,
+      email: row.user_email || row.student_email || null,
+      national_id: nationalId,
+      phone_number: phoneNumber,
+      profile_photo_url: userImgUrl,
+      faculty_id: row.faculty_id ?? null,
+      faculty_name: row.faculty_name ?? null,
+      level_id: row.level_id ?? null,
+      level_name: row.level_name ?? null,
+      gov_id: row.gov_id ?? null,
+      gov_name: row.gov_name ?? null,
+      nationality_id: row.nationality_id ?? null,
+      nationality_name: row.nationality_name ?? null,
+      is_walk_in: !userId,
+    },
+
+    transfer: row.transfer_id
+      ? {
+          id: row.transfer_id,
+          transferId: row.transfer_id,
+          status: row.transfer_status,
+          externalHospital: row.transfered_to,
+          hospital_name: row.transfered_to,
+          transferReason: row.transferReason,
+          notes: row.transfer_notes ?? row.notes ?? null,
+        }
+      : null,
   };
 };
+
+export const toSingleEmergencyReservationResource = toAdminReservationResource;
 
 // ==========================================
 // 5. Emergency Reservations List (adminGetAllEmergencyReservations)

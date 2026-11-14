@@ -39,3 +39,21 @@ export const updateValidator = [
 
   handleValidationErrors,
 ];
+
+export const sendMailMessageValidator = [
+  body("message")
+    .notEmpty()
+    .withMessage("نص الرسالة مطلوب")
+    .isString()
+    .withMessage("نص الرسالة يجب أن يكون نصاً")
+    .trim(),
+
+  body("subject")
+    .optional()
+    .isString()
+    .withMessage("عنوان الرسالة يجب أن يكون نصاً")
+    .trim(),
+
+  handleValidationErrors,
+];
+

@@ -153,6 +153,8 @@ export const getAllAdminReservations = async ({
   levelId = null,
   gender = null,
   nationalityId = null,
+  userId = null,
+  user_id = null,
 }) => {
   const result = await new Reservation().getAllAdminReservations({
     page,
@@ -168,6 +170,7 @@ export const getAllAdminReservations = async ({
     levelId,
     gender,
     nationalityId,
+    userId: userId ?? user_id,
   });
 
   (result.data || []).forEach((row) => {
@@ -264,14 +267,7 @@ export const updateEmergencyReservation = async (
 };
 
 export const getEmergencyReservationById = async (reservationId) => {
-  const results = await new Reservation().findByIdWithClinic(reservationId);
-  if (!results || results.length === 0) {
-    throw new ApiError(
-      "Emergency Reservation ID not found",
-      StatusCode.NOT_FOUND,
-    );
-  }
-  return results;
+  return await getReservationById(reservationId);
 };
 
 export const getAllEmergencyReservations = async ({ page, limit, searchKey = "", month = null, year = null }) => {

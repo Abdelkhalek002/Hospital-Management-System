@@ -158,3 +158,41 @@ export const resubmitDocuments = async (userId, data) => {
   return await userRepo.getOne(userId);
 };
 
+export const sendMailMessage = async (userId, { message, subject, adminId } = {}) => {
+  const userRepo = new UserRepository();
+  const user = await userRepo.getOne(userId);
+  if (!user) {
+    throw new ApiError("المستخدم غير موجود", StatusCode.NOT_FOUND);
+  }
+
+  if (!user.email) {
+    throw new ApiError(
+      "لا يمكن إرسال الرسالة، المستخدم ليس لديه بريد إلكتروني مسجل",
+      StatusCode.BAD_REQUEST,
+    );
+  }
+
+  if (!message || !String(message).trim()) {
+    throw new ApiError("نص الرسالة مطلوب", StatusCode.BAD_REQUEST);
+  }
+
+  const cleanMessage = String(message).trim();
+  const emailSubject =
+    subject && String(subject).trim()
+      ? String(subject).trim()
+      : "رسالة من إدارة مستشفى جامعة حلوان";
+
+  try {
+    await emailService.sendUserDirectMail(user, cleanMessage, emailSubject);
+  } catch (err) {
+    console.error("Failed to send user direct email:", err);
+    throw new ApiError(
+      "تعذر إرسال البريد الإلكتروني، يرجى المحاولة لاحقاً",
+      StatusCode.INTERNAL_SERVER_ERROR,
+    );
+  }
+
+  return await userRepo.getOne(userId);
+};
+
+

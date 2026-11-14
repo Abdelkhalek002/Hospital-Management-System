@@ -116,14 +116,44 @@ class Reservation extends Base {
       SELECT 
         reservations.*,  
         clinics.clinic_name AS clinic_name,
-        users.username AS user_name,
-        users.username AS student_name,
-        COALESCE(users.national_id, reservations.national_id) AS national_id,
-        users.user_image_path
+        users.id AS user_id,
+        users.id AS student_id,
+        COALESCE(users.username, reservations.patient_name) AS user_name,
+        COALESCE(users.username, reservations.patient_name) AS student_name,
+        users.email AS user_email,
+        users.email AS student_email,
+        users.phone_number AS user_phone,
+        COALESCE(reservations.phone_number, users.phone_number) AS phone_number,
+        COALESCE(reservations.national_id, users.national_id) AS national_id,
+        users.user_image_path,
+        users.user_image_path AS user_image_file,
+        users.national_id_path,
+        users.national_id_path AS national_id_img,
+        users.fees_path,
+        users.fees_path AS fees_file,
+        users.level_id,
+        users.faculty_id,
+        users.gov_id,
+        users.nationality_id,
+        levels.level_name,
+        faculties.faculty_name,
+        governorates.gov_name,
+        nationality.nationality_name,
+        transfers.id AS transfer_id,
+        transfers.status AS transfer_status,
+        transfers.transfer_reason AS transferReason,
+        transfers.notes AS transfer_notes,
+        external_hospitals.hospital_name AS transfered_to
       FROM 
         reservations 
         LEFT JOIN clinics ON reservations.clinic_id = clinics.id
         LEFT JOIN users ON reservations.user_id = users.id
+        LEFT JOIN levels ON users.level_id = levels.id
+        LEFT JOIN faculties ON users.faculty_id = faculties.id
+        LEFT JOIN governorates ON users.gov_id = governorates.id
+        LEFT JOIN nationality ON users.nationality_id = nationality.id
+        LEFT JOIN transfers ON reservations.id = transfers.reservation_id
+        LEFT JOIN external_hospitals ON transfers.hospital_id = external_hospitals.id
       WHERE 
         reservations.id = ?
     `;
@@ -194,6 +224,8 @@ class Reservation extends Base {
     levelId = null,
     gender = null,
     nationalityId = null,
+    userId = null,
+    user_id = null,
   }) {
     const searchParam = `%${searchKey}%`;
     const whereClauses = [];
@@ -271,6 +303,13 @@ class Reservation extends Base {
     if (nationalityId) {
       whereClauses.push(`users.nationality_id = ?`);
       params.push(Number(nationalityId));
+    }
+
+    // User filter
+    const targetUserId = userId ?? user_id;
+    if (targetUserId) {
+      whereClauses.push(`reservations.user_id = ?`);
+      params.push(Number(targetUserId));
     }
 
     // Status filter

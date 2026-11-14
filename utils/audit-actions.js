@@ -34,6 +34,7 @@ export const AuditAction = Object.freeze({
   // Users / Students
   USER_UPDATE_STATUS: "USER.UPDATE_STATUS",
   USER_DELETE: "USER.DELETE",
+  USER_SEND_MESSAGE: "USER.SEND_MESSAGE",
 });
 
 export const AuditActionLabels = Object.freeze({
@@ -62,4 +63,5 @@ export const AuditActionLabels = Object.freeze({
 
   [AuditAction.USER_UPDATE_STATUS]: "تعديل حالة حساب طالب",
   [AuditAction.USER_DELETE]: "حذف حساب طالب",
+  [AuditAction.USER_SEND_MESSAGE]: "إرسال رسالة بريد إلكتروني لمستخدم",
 });

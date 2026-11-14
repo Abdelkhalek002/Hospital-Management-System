@@ -66,8 +66,16 @@ export const assignHospital = async (transferId, { hospital_id, notes }) => {
     throw new ApiError("معرف المستشفى الخارجية مطلوب", StatusCode.BAD_REQUEST);
   }
 
-  // 1. Verify transfer existence
-  const transfer = await new Transfer().findById(transferId);
+  // 1. Verify transfer existence (by transfer ID, with fallback to reservation ID)
+  let transfer = await new Transfer().findById(transferId);
+  if (!transfer) {
+    const byReservation = await new Transfer().findByReservationId(transferId);
+    if (byReservation) {
+      transfer = byReservation;
+      transferId = byReservation.id;
+    }
+  }
+
   if (!transfer) {
     throw new ApiError("بيانات طلب التحويل غير موجودة", StatusCode.NOT_FOUND);
   }

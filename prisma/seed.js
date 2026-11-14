@@ -11,6 +11,11 @@ async function main() {
     { clinic_name: "عيادة الرمد" },
     { clinic_name: "عيادة الأسنان" },
     { clinic_name: "عيادة العظام" },
+    { clinic_name: "عيادة الأنف والأذن والحنجرة" },
+    { clinic_name: "عيادة الجلدية" },
+    { clinic_name: "عيادة الأطفال" },
+    { clinic_name: "عيادة الجراحة" },
+    { clinic_name: "عيادة العيون" },
   ];
 
   for (const clinic of clinics) {
@@ -146,33 +151,32 @@ async function main() {
       email: "superadmin@hsh.com",
       role: roles.SUPER_ADMIN,
     },
-    {
-      username: "tests_manager",
-      email: "tests_manager@hsh.com",
-      role: roles.MEDICAL_TESTS_MANAGER,
-    },
-    {
-      username: "medical_check_manager",
-      email: "medical_check_manager@hsh.com",
-      role: roles.MEDICAL_CHECK_MANAGER,
-    },
-    {
-      username: "counter_staff",
-      email: "counter@hsh.com",
-      role: roles.COUNTER,
-    },
-    {
-      username: "transfer_clerk",
-      email: "transfer_clerk@hsh.com",
-      role: roles.TRANSFER_CLERK,
-    },
-    {
-      username: "observer",
-      email: "observer@hsh.com",
-      role: roles.OBSERVER,
-    },
+    // {
+    //   username: "tests_manager",
+    //   email: "tests_manager@hsh.com",
+    //   role: roles.MEDICAL_TESTS_MANAGER,
+    // },
+    // {
+    //   username: "medical_check_manager",
+    //   email: "medical_check_manager@hsh.com",
+    //   role: roles.MEDICAL_CHECK_MANAGER,
+    // },
+    // {
+    //   username: "counter_staff",
+    //   email: "counter@hsh.com",
+    //   role: roles.COUNTER,
+    // },
+    // {
+    //   username: "transfer_clerk",
+    //   email: "transfer_clerk@hsh.com",
+    //   role: roles.TRANSFER_CLERK,
+    // },
+    // {
+    //   username: "observer",
+    //   email: "observer@hsh.com",
+    //   role: roles.OBSERVER,
+    // },
   ];
-
   for (const admin of adminSeeds) {
     await prisma.admins.upsert({
       where: { email: admin.email },
@@ -198,61 +202,61 @@ async function main() {
   const defaultFaculty = (await prisma.faculties.findFirst()) || { id: 1 };
   const defaultNationality = (await prisma.nationality.findFirst()) || { id: 1 };
 
-  const studentPassword = await bcrypt.hash("Test1234$", 12);
+  // const studentPassword = await bcrypt.hash("Test1234$", 12);
 
-  let user1 = await prisma.users.findUnique({
-    where: { email: "user@fci.helwan.edu.eg" },
-  });
+  // let user1 = await prisma.users.findUnique({
+  //   where: { email: "user@fci.helwan.edu.eg" },
+  // });
 
-  if (!user1) {
-    user1 = await prisma.users.create({
-      data: {
-        username: "abdelkhalek",
-        email: "user@fci.helwan.edu.eg",
-        password: studentPassword,
-        national_id: "12343678916932",
-        nationality_id: defaultNationality.id,
-        level_id: defaultLevel.id,
-        gov_id: defaultGov.id,
-        faculty_id: defaultFaculty.id,
-        gender: "MALE",
-        birth_date: new Date("2002-11-05"),
-        phone_number: "01134327898",
-        verified: true,
-        is_active: true,
-        user_image_path: "uploads/default.png",
-        national_id_path: "uploads/default-id.png",
-        fees_path: "uploads/default-fees.png",
-      },
-    });
-  }
+  // if (!user1) {
+  //   user1 = await prisma.users.create({
+  //     data: {
+  //       username: "abdelkhalek",
+  //       email: "user@fci.helwan.edu.eg",
+  //       password: studentPassword,
+  //       national_id: "12343678916932",
+  //       nationality_id: defaultNationality.id,
+  //       level_id: defaultLevel.id,
+  //       gov_id: defaultGov.id,
+  //       faculty_id: defaultFaculty.id,
+  //       gender: "MALE",
+  //       birth_date: new Date("2002-11-05"),
+  //       phone_number: "01134327898",
+  //       verified: true,
+  //       is_active: true,
+  //       user_image_path: "uploads/default.png",
+  //       national_id_path: "uploads/default-id.png",
+  //       fees_path: "uploads/default-fees.png",
+  //     },
+  //   });
+  // }
 
-  let user2 = await prisma.users.findUnique({
-    where: { email: "bedo@fci.helwan.edu.eg" },
-  });
+  // let user2 = await prisma.users.findUnique({
+  //   where: { email: "bedo@fci.helwan.edu.eg" },
+  // });
 
-  if (!user2) {
-    user2 = await prisma.users.create({
-      data: {
-        username: "bedo",
-        email: "bedo@fci.helwan.edu.eg",
-        password: studentPassword,
-        national_id: "30209151234568",
-        nationality_id: defaultNationality.id,
-        level_id: defaultLevel.id,
-        gov_id: defaultGov.id,
-        faculty_id: defaultFaculty.id,
-        gender: "FEMALE",
-        birth_date: new Date("2003-09-15"),
-        phone_number: "01098765432",
-        verified: true,
-        is_active: true,
-        user_image_path: "uploads/default.png",
-        national_id_path: "uploads/default-id.png",
-        fees_path: "uploads/default-fees.png",
-      },
-    });
-  }
+  // if (!user2) {
+  //   user2 = await prisma.users.create({
+  //     data: {
+  //       username: "bedo",
+  //       email: "bedo@fci.helwan.edu.eg",
+  //       password: studentPassword,
+  //       national_id: "30209151234568",
+  //       nationality_id: defaultNationality.id,
+  //       level_id: defaultLevel.id,
+  //       gov_id: defaultGov.id,
+  //       faculty_id: defaultFaculty.id,
+  //       gender: "FEMALE",
+  //       birth_date: new Date("2003-09-15"),
+  //       phone_number: "01098765432",
+  //       verified: true,
+  //       is_active: true,
+  //       user_image_path: "uploads/default.png",
+  //       national_id_path: "uploads/default-id.png",
+  //       fees_path: "uploads/default-fees.png",
+  //     },
+  //   });
+  // }
 
   // 9. Seed Clinics & Hospitals references for Reservations
   const internalClinic = await prisma.clinics.findFirst({
@@ -268,6 +272,7 @@ async function main() {
     where: { clinic_name: { contains: "عظام" } },
   });
 
+  /*
   // 10. Seed Reservation Requests (Medical Examinations)
   const reservationsToSeed = [
     // --- Abdelkhalek reservations ---
@@ -338,6 +343,8 @@ async function main() {
       });
     }
   }
+
+  */
 
   console.log("✅ Seeding completed successfully!");
 }

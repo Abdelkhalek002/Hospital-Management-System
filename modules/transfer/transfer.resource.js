@@ -58,7 +58,7 @@ export const toTransferResource = (transfer, req = null) => {
   const hospitalName = item.hospital_name || item.transfered_to || null;
 
   return {
-    id: item.id ?? item.transfer_id,
+    id: item.transfer_id ?? item.id,
     transferId: item.transfer_id ?? item.id,
     status: item.transfer_status ?? item.status,
     transferReason: item.transfer_reason ?? item.transferReason ?? null,

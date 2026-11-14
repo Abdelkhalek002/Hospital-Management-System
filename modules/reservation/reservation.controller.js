@@ -6,29 +6,11 @@ import { AuditAction } from "../../utils/audit-actions.js";
 import { pick } from "../../utils/pick-from-body-request.js";
 import * as service from "./reservation.service.js";
 import * as resource from "./reservation.resource.js";
+import * as filter from "./reservation.filter.js";
 import * as transferService from "../transfer/transfer.service.js";
 
-const parseMonth = (val) => {
-  if (!val) return null;
-  const num = parseInt(val, 10);
-  if (!isNaN(num) && num >= 1 && num <= 12) return num;
-  const names = {
-    january: 1, jan: 1,
-    february: 2, feb: 2,
-    march: 3, mar: 3,
-    april: 4, apr: 4,
-    may: 5,
-    june: 6, jun: 6,
-    july: 7, jul: 7,
-    august: 8, aug: 8,
-    september: 9, sep: 9, sept: 9,
-    october: 10, oct: 10,
-    november: 11, nov: 11,
-    december: 12, dec: 12,
-  };
-  const key = String(val).trim().toLowerCase();
-  return names[key] || null;
-};
+// Re-export helper for backward compatibility
+export const parseMonth = filter.parseMonth;
 
 // ==========================================
 // Emergency / Counter Reservations Endpoints (Admin)
@@ -81,45 +63,22 @@ export const adminUpdateRequest = asyncHandler(async (req, res) => {
 //@access   private
 export const adminViewRequest = asyncHandler(async (req, res) => {
   const reservationId = req.params.emergencyUser_id || req.params.id;
-  const results = await service.getEmergencyReservationById(reservationId);
-  return res
-    .status(StatusCode.OK)
-    .json(resource.toSingleEmergencyReservationResource(results, req));
+  const results = await service.getReservationById(reservationId);
+  const resourceData = resource.toAdminReservationResource(results, req);
+
+  return res.status(StatusCode.OK).json({
+    status: "success",
+    data: resourceData,
+    ...resourceData,
+  });
 });
 
 //@desc     view list of medical examinations (all or filtered by examType, month, year, clinic_id, status)
 //@route    GET /api/v1/Reservations
 //@access   private
 export const adminGetAllReservations = asyncHandler(async (req, res) => {
-  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-  const limit = Math.min(parseInt(req.query.limit, 10) || 10, 100);
-  const searchKey = req.query.searchKey || "";
-  const examType = req.query.examType || req.query.exam_type || null;
-  const month = parseMonth(req.query.month);
-  const year = req.query.year ? parseInt(req.query.year, 10) : null;
-  const clinicId = req.query.clinic_id || req.query.clinicId || null;
-  const status = req.query.status || null;
-  const date = req.query.date || null;
-  const facultyId = req.query.faculty_id || req.query.facultyId || null;
-  const levelId = req.query.level_id || req.query.levelId || null;
-  const gender = req.query.gender || null;
-  const nationalityId = req.query.nationality_id || req.query.nationalityId || null;
-
-  const responseData = await service.getAllAdminReservations({
-    page,
-    limit,
-    searchKey,
-    examType,
-    month,
-    year,
-    clinicId,
-    status,
-    date,
-    facultyId,
-    levelId,
-    gender,
-    nationalityId,
-  });
+  const filters = filter.getAdminReservationsFilter(req.query);
+  const responseData = await service.getAllAdminReservations(filters);
 
   return res.status(StatusCode.OK).json({
     totalPages: responseData.totalPages,
@@ -136,19 +95,8 @@ export const adminGetAllReservations = asyncHandler(async (req, res) => {
 //@access   private
 export const adminGetAllEmergencyReservations = asyncHandler(
   async (req, res) => {
-    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-    const limit = Math.min(parseInt(req.query.limit, 10) || 10, 100);
-    const searchKey = req.query.searchKey || "";
-    const month = parseMonth(req.query.month);
-    const year = req.query.year ? parseInt(req.query.year, 10) : null;
-
-    const responseData = await service.getAllEmergencyReservations({
-      page,
-      limit,
-      searchKey,
-      month,
-      year,
-    });
+    const filters = filter.getEmergencyReservationsFilter(req.query);
+    const responseData = await service.getAllEmergencyReservations(filters);
 
     return res.status(StatusCode.OK).json({
       totalPages: responseData.totalPages,
@@ -218,14 +166,8 @@ export const viewRequest = asyncHandler(async (req, res) => {
 //@route    GET /api/v1/myreservations
 //@access   public
 export const getMyReservations = asyncHandler(async (req, res) => {
-  const userId =
-    req.query?.user_id ||
-    req.query?.student_id ||
-    req.params?.user_id ||
-    req.params?.student_id ||
-    req.user?.id;
-  const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
-  const limit = Math.min(parseInt(req.query.limit, 10) || 10, 100);
+  const userId = req.user?.id;
+  const { page, limit } = filter.getMyReservationsFilter(req.query);
 
   const isApproved =
     Boolean(req.user?.role) ||
