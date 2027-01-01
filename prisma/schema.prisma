@@ -140,6 +140,7 @@ model email_verification_otps {
 }
 
 model reservations {
+  is_overdue   Boolean @default(false)
   id           Int                    @id @default(autoincrement())
   user_id      Int?
   patient_name String?                @db.VarChar(255)
@@ -158,9 +159,11 @@ model reservations {
 
   @@index([clinic_id], map: "clinic_id")
   @@index([user_id], map: "user_id")
+  @@index([status, date, id], map: "reservations_cron_idx")
 }
 
 model users {
+  documents_submitted_at DateTime? @db.DateTime(0)
   id                  Int                    @id @default(autoincrement())
   username            String                 @db.VarChar(255)
   email               String                 @unique(map: "uq_users_email") @db.VarChar(255)
@@ -199,6 +202,7 @@ model users {
 }
 
 model transfers {
+  assignment_version String? @db.VarChar(36)
   id                 Int                 @id @default(autoincrement())
   reservation_id     Int
   hospital_id        Int?
@@ -213,6 +217,29 @@ model transfers {
   @@index([hospital_id], map: "hospital_id")
   @@index([reservation_id], map: "reservation_id")
   @@index([reservation_id, hospital_id], map: "transfer_res_hospital_idx")
+  @@index([status, hospital_id, created_at], map: "transfers_pending_queue_idx")
+}
+
+model notifications {
+  id                Int       @id @default(autoincrement())
+  type              String    @db.VarChar(64)
+  recipient_type    String    @db.VarChar(8)
+  recipient_id      Int
+  entity_id         Int?
+  context_key       String    @db.VarChar(36)
+  deduplication_key String    @unique(map: "notifications_dedupe_key") @db.VarChar(191)
+  status            String    @default("pending") @db.VarChar(16)
+  attempts          Int       @default(0)
+  next_retry_at     DateTime? @db.DateTime(0)
+  locked_until      DateTime? @db.DateTime(0)
+  lock_token        String?   @db.VarChar(36)
+  last_error        String?   @db.VarChar(100)
+  sent_at           DateTime? @db.DateTime(0)
+  created_at        DateTime  @default(now()) @db.DateTime(0)
+  updated_at        DateTime  @default(now()) @db.DateTime(0)
+
+  @@index([status, next_retry_at, id], map: "notifications_due_idx")
+  @@index([status, locked_until], map: "notifications_lease_idx")
 }
 
 enum admin_status {

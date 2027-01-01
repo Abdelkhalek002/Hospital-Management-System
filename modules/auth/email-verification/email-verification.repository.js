@@ -44,18 +44,20 @@ class EmailVerificationRepo {
     await query(sql, [email]);
   }
 
-  async cleanupConsumedAndExpiredOtps() {
+  async cleanupConsumedAndExpiredOtps({ batch = false } = {}) {
     const sql = `
       DELETE FROM email_verification_otps
       WHERE used = 1 OR expires_at < NOW()
+      ${batch ? "LIMIT 100" : ""}
     `;
-    await query(sql);
+    const result = await query(sql);
+    return result.affectedRows;
   }
 
   async activateUserAndConsumeOtp(email) {
     return await transaction(async (connection) => {
       const [userResult] = await connection.execute(
-        "UPDATE users SET verified = 1, is_active = 0, document_status = 'pending' WHERE email = ?",
+        "UPDATE users SET verified = 1, is_active = 0, document_status = 'pending', documents_submitted_at = UTC_TIMESTAMP() WHERE email = ?",
         [email],
       );
 

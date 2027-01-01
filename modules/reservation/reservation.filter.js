@@ -58,6 +58,7 @@ export const getAdminReservationsFilter = (query = {}) => {
   const year = q.year ? parseInt(q.year, 10) : null;
   const clinicId = q.clinic_id || q.clinicId || null;
   const status = q.status || null;
+  const isOverdue = q.is_overdue === "true" ? true : q.is_overdue === "false" ? false : null;
   const date = q.date || null;
   const facultyId = q.faculty_id || q.facultyId || null;
   const levelId = q.level_id || q.levelId || null;
@@ -74,6 +75,7 @@ export const getAdminReservationsFilter = (query = {}) => {
     year,
     clinicId,
     status,
+    isOverdue,
     date,
     facultyId,
     levelId,

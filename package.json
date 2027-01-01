@@ -25,7 +25,10 @@
     "test:system-data": "node --experimental-test-module-mocks --test \"tests/unit/system-data/*.test.js\"",
     "test:log": "node --experimental-test-module-mocks --test \"tests/unit/log/*.test.js\"",
     "test:integration": "cross-env NODE_ENV=testing node --test \"tests/integration/*.test.js\"",
-    "test:coverage": "node --experimental-test-module-mocks --experimental-test-coverage --test-coverage-include=\"modules/**/*.service.js\" --test \"tests/unit/**/*.test.js\"",
+    "test:jobs": "node --experimental-test-module-mocks --test \"tests/unit/jobs/**/*.test.js\"",
+    "test:scheduler": "node --experimental-test-module-mocks --test tests/unit/jobs/scheduler.test.js",
+    "test:notifications": "node --experimental-test-module-mocks --test tests/unit/jobs/notification.test.js",
+    "test:coverage": "node --experimental-test-module-mocks --experimental-test-coverage --test-coverage-include=\"modules/**/*.service.js\" --test-coverage-include=\"services/{scheduler,notification}.service.js\" --test-coverage-include=\"jobs/**/*.js\" --test \"tests/unit/**/*.test.js\"",
     "test:watch": "node --experimental-test-module-mocks --test --watch \"tests/unit/**/*.test.js\""
   },
   "prisma": {

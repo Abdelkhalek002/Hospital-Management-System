@@ -1,6 +1,6 @@
 import dotenv from "dotenv";
 import dbPool from "./config/db.js";
-import { scheduleAuditLogCleanup } from "./services/scheduler.service.js";
+import { initializeScheduler } from "./services/scheduler.service.js";
 
 dotenv.config();
 const { default: app } = await import("./app.js"); // es modules are hoisted (did this to solve .env load before app.js)
@@ -26,13 +26,28 @@ const server = app.listen(port, () => {
 });
 
 // CRON JOBS
-scheduleAuditLogCleanup();
+const scheduler = initializeScheduler();
+
+let stopping = false;
+async function shutdown(code) {
+  if (stopping) return;
+  stopping = true;
+  try {
+    await Promise.all([
+      scheduler.stop(),
+      new Promise((resolve) => server.close(resolve)),
+    ]);
+    await dbPool.end();
+  } finally {
+    process.exit(code);
+  }
+}
+
+process.once("SIGINT", () => void shutdown(0));
+process.once("SIGTERM", () => void shutdown(0));
 
 // HANDLING REJECTIONS OUTSIDE EXPRESS
 process.on("unhandledRejection", (err) => {
   console.log(`UNHANDLED REJECTION! ⚠️ : ${err.name} | ${err.message}`);
-  server.close(() => {
-    console.log("shutting down....");
-    process.exit(1);
-  });
+  void shutdown(1);
 });

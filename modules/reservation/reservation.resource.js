@@ -57,6 +57,7 @@ export const toSingleReservationResource = (reservation, req = null) => {
     clinicName: item.clinic_name,
     examType: item.exam_type ?? item.examType,
     status: item.status,
+    is_overdue: Boolean(item.is_overdue),
     date: item.date,
     createdAt: item.created_at,
     updatedAt: item.updated_at,
@@ -85,6 +86,7 @@ export const toMyReservationsListResource = (items = [], req = null) => {
       clinicName: item.clinic_name,
       examType: item.exam_type ?? item.examType,
       status: item.status,
+      is_overdue: Boolean(item.is_overdue),
       date: item.date,
       transfer:
         item.transferReason || item.ex_hosp_name
@@ -129,6 +131,7 @@ export const toAdminReservationsListResource = (items = [], req = null) => {
       id: item.id,
       examType: item.exam_type,
       status: item.status,
+      is_overdue: Boolean(item.is_overdue),
       date: item.date,
       clinic: item.clinic_name,
       level: item.level_name,
@@ -176,6 +179,7 @@ export const toAdminReservationResource = (item, req = null) => {
     updatedAt: row.updated_at,
     examType: row.exam_type ?? row.examType,
     status: row.status,
+    is_overdue: Boolean(row.is_overdue),
     userImage: userImgUrl,
 
     user: {

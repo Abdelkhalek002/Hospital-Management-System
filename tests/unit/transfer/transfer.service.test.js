@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 import { assertCalls, mockRepository, stubMethods } from "../../helpers/mocks.js";
 
-const details = { id: 11, email: "patient@example.test", patient_name: "Test Patient", transfer_reason: "Follow-up" };
+const details = { id: 11, user_id: 7, email: "patient@example.test", patient_name: "Test Patient", transfer_reason: "Follow-up" };
 const result = { data: [details], totalCount: 1 };
 const repo = stubMethods({
   findByReservationId: async () => null,
   findById: async () => ({ id: 11 }),
-  assignHospital: async () => {},
+  assignHospital: async (_id, _updates, _connection, version) => version,
   getTransferDetails: async () => details,
   index: async () => result,
   update: async () => details,
@@ -15,12 +15,14 @@ const repo = stubMethods({
 const base = stubMethods({ findById: async () => ({ hospital_name: "Test Hospital" }) });
 const execute = stubMethods({ execute: async () => [{ insertId: 11 }] });
 const db = stubMethods({ transaction: async (callback) => callback(execute) });
-const mail = stubMethods({ sendTransferNotificationMail: async () => {} });
+const delivery = stubMethods({ deliverNotification: async () => "sent" });
+const queue = stubMethods({ enqueueNotification: async () => 18 });
 mockRepository(import.meta.resolve("../../../modules/transfer/transfer.repository.js"), repo);
 mockRepository(import.meta.resolve("../../../repositories/base.repository.js"), base);
 mock.module(import.meta.resolve("../../../config/db.js"), { defaultExport: {} });
-mock.module(import.meta.resolve("../../../config/db-helpers.js"), { namedExports: db });
-mock.module(import.meta.resolve("../../../services/email.service.js"), { namedExports: mail });
+mock.module(import.meta.resolve("../../../config/db-helpers.js"), { namedExports: { ...db, query() {}, queryOne() {} } });
+mock.module(import.meta.resolve("../../../services/notification.service.js"), { namedExports: delivery });
+mock.module(import.meta.resolve("../../../repositories/notification.repository.js"), { namedExports: queue });
 const service = await import("../../../modules/transfer/transfer.service.js");
 
 test("initiation changes the reservation and inserts a pending transfer in one transaction", async () => {
@@ -54,25 +56,27 @@ test("initiation propagates an insert failure from the transaction", async () =>
   execute.execute.mock.mockImplementationOnce(async () => { throw failure; }, 1);
   await assert.rejects(service.initiateTransfer({ reservation_id: 5 }), failure);
   assert.equal(execute.execute.mock.callCount(), 2);
-  assertCalls(mail.sendTransferNotificationMail);
+  assertCalls(delivery.deliverNotification);
 });
 
 test("assignment accepts a reservation ID and emails the transfer recipient", async () => {
   repo.findById.mock.mockImplementationOnce(async () => null);
   repo.findByReservationId.mock.mockImplementationOnce(async () => ({ id: 11 }));
   assert.deepEqual(await service.assignHospital(5, { hospital_id: 2, notes: "Scheduled" }), details);
-  assertCalls(repo.assignHospital, [11, { hospital_id: 2, notes: "Scheduled" }]);
-  assertCalls(mail.sendTransferNotificationMail, [
-    { email: details.email, username: details.patient_name },
-    { hospital_name: "Test Hospital", transfer_reason: "Follow-up", notes: undefined },
-  ]);
+  const [, , , context] = repo.assignHospital.mock.calls[0].arguments;
+  assert.match(context, /^[\da-f-]{36}$/);
+  assertCalls(repo.assignHospital, [11, { hospital_id: 2, notes: "Scheduled" }, execute, context]);
+  assertCalls(queue.enqueueNotification, [{
+    type: "hospital_assignment", recipientType: "user", recipientId: 7, entityId: 11, context,
+  }, execute]);
+  assertCalls(delivery.deliverNotification, [18]);
 });
 
 test("assignment rejects an unknown hospital without updating or notifying", async () => {
   base.findById.mock.mockImplementationOnce(async () => null);
   await assert.rejects(service.assignHospital(11, { hospital_id: 99 }), { statusCode: 404 });
   assertCalls(repo.assignHospital);
-  assertCalls(mail.sendTransferNotificationMail);
+  assertCalls(delivery.deliverNotification);
 });
 
 test("requires reservation, transfer and hospital IDs to refer to valid records", async () => {
@@ -86,7 +90,7 @@ test("requires reservation, transfer and hospital IDs to refer to valid records"
 
 test("assignment still returns the transfer if notification fails", async (t) => {
   t.mock.method(console, "error", () => {});
-  mail.sendTransferNotificationMail.mock.mockImplementationOnce(async () => { throw new Error("SMTP unavailable"); });
+  delivery.deliverNotification.mock.mockImplementationOnce(async () => { throw new Error("Delivery unavailable"); });
   assert.deepEqual(await service.assignHospital(11, { hospital_id: 2 }), details);
   assert.equal(repo.assignHospital.mock.callCount(), 1);
 });

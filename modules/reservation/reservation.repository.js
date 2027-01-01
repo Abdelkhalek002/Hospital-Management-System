@@ -7,13 +7,13 @@ class Reservation extends Base {
   }
 
   async accept(id) {
-    const sql = `UPDATE reservations SET status = "مقبول" WHERE id = ?`;
+    const sql = `UPDATE reservations SET status = "مقبول", is_overdue = 0 WHERE id = ?`;
     const result = await query(sql, [id]);
     return !!result;
   }
 
   async decline(id) {
-    const sql = `UPDATE reservations SET status = "مرفوض" WHERE id = ?`;
+    const sql = `UPDATE reservations SET status = "مرفوض", is_overdue = 0 WHERE id = ?`;
     const result = await query(sql, [id]);
     return !!result;
   }
@@ -90,6 +90,9 @@ class Reservation extends Base {
     if (data.status !== undefined) {
       fields.push("status = ?");
       values.push(data.status);
+    }
+    if (data.date !== undefined || (data.status !== undefined && data.status !== "تحت الانتظار")) {
+      fields.push("is_overdue = 0");
     }
     if (data.patient_name !== undefined || data.Name !== undefined) {
       fields.push("patient_name = ?");
@@ -219,6 +222,7 @@ class Reservation extends Base {
     year = null,
     clinicId = null,
     status = null,
+    isOverdue = null,
     date = null,
     facultyId = null,
     levelId = null,
@@ -313,6 +317,11 @@ class Reservation extends Base {
     }
 
     // Status filter
+    if (typeof isOverdue === "boolean") {
+      whereClauses.push("reservations.is_overdue = ?");
+      params.push(Number(isOverdue));
+    }
+
     if (status) {
       if (status === "finished" || status === "مكتمل" || status === "منتهي") {
         whereClauses.push(`reservations.status IN ('مقبول', 'مرفوض')`);

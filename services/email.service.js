@@ -5,6 +5,8 @@ import fs from "fs/promises";
 import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const htmlEntities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const smtpTimeouts = { connectionTimeout: 60_000, greetingTimeout: 60_000, socketTimeout: 60_000 };
 
 import { signToken, verifyToken } from "../modules/auth/jwt.service.js";
 import dotenv from "dotenv";
@@ -17,7 +19,9 @@ const renderHTML = async (path, data) => {
   let content = await fs.readFile(path, "utf-8");
   for (const key in data) {
     const regex = new RegExp(`{{${key}}}`, "g");
-    content = content.replace(regex, data[key]);
+    content = content.replace(regex, () =>
+      String(data[key] ?? "").replace(/[&<>"']/g, (character) => htmlEntities[character]),
+    );
   }
   return content;
 };
@@ -48,6 +52,7 @@ export class Email {
       process.env.EMAIL_HOST?.includes("gmail")
     ) {
       return nodemailer.createTransport({
+        ...smtpTimeouts,
         service: "gmail",
         auth: {
           user: process.env.EMAIL_USERNAME,
@@ -59,6 +64,7 @@ export class Email {
     if (process.env.NODE_ENV === "production" && process.env.SENDGRID_USERNAME) {
       // sendGrid
       return nodemailer.createTransport({
+        ...smtpTimeouts,
         host: "smtp.sendgrid.net",
         port: 587,
         secure: false,
@@ -69,6 +75,7 @@ export class Email {
       });
     }
     return nodemailer.createTransport({
+      ...smtpTimeouts,
       host: process.env.EMAIL_HOST,
       port: process.env.EMAIL_PORT,
       secure: Number(process.env.EMAIL_PORT) === 465,

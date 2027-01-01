@@ -26,7 +26,9 @@ class UserRepository extends Base {
   }
 
   async activateEmail(email) {
-    const sql = `UPDATE users SET verified = 1 WHERE email = ?`;
+    const sql = `UPDATE users SET documents_submitted_at = CASE
+        WHEN verified = 0 AND document_status = 'pending' THEN UTC_TIMESTAMP()
+        ELSE documents_submitted_at END, verified = 1 WHERE email = ?`;
     const result = await queryOne(sql, [email]);
     return result;
   }
@@ -223,7 +225,8 @@ class UserRepository extends Base {
       params = [rejectionReason, reviewedBy, id];
     } else {
       sql = `UPDATE users 
-             SET document_status = 'pending', is_active = 0, rejection_reason = NULL, reviewed_by = NULL, reviewed_at = NULL 
+             SET document_status = 'pending', is_active = 0, rejection_reason = NULL, reviewed_by = NULL,
+                 reviewed_at = NULL, documents_submitted_at = UTC_TIMESTAMP()
              WHERE id = ?`;
       params = [id];
     }

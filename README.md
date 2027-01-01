@@ -54,8 +54,8 @@ Backend RESTful API for **Helwan University Hospital Management & Student Medica
   - Medical transfer dispatch to affiliated external hospitals (e.g., Badr University Hospital, 15th of May Hospital).
 - **System Dictionaries & Soft Toggles**:
   - Administrative lookup management for Clinics, Faculties, Governorates, External Hospitals, Academic Levels, and Nationalities with `is_active` soft-activation flags.
-- **Automated Cron Jobs**:
-  - Scheduled background tasks for annual student account deactivation in the `Africa/Cairo` timezone.
+- **Scheduled Jobs**
+  - OTP cleanup, overdue reservations, appointment reminders, staff alerts, email retries, and audit retention.
 
 ---
 
@@ -106,7 +106,7 @@ Backend RESTful API for **Helwan University Hospital Management & Student Medica
 |-- services/
 |   |-- email.service.js                # Nodemailer email dispatch & HTML template renderer
 |   |-- rate-limit.service.js           # Express rate-limiting configurations
-|   `-- scheduler.service.js            # Node cron jobs for annual student deactivation
+|   `-- scheduler.service.js            # Job registration and execution locks
 |-- tests/
 |   |-- unit/                          # Service tests grouped by module
 |   `-- integration/                   # MySQL and HTTP workflows
@@ -434,6 +434,26 @@ The API will be accessible at `http://localhost:7000/api/v1`.
 - **CORS & Cookies**: Configured for secure cross-origin requests from client URLs with cookie credential support.
 
 ---
+
+## Scheduled jobs
+
+Apply the database migrations before deploying this backend. For an existing deployment, set `CRON_JOBS_ENABLED=true` to keep audit cleanup running. Audit cleanup is enabled by default under the global switch. Each new job requires its own explicit enable flag. The API still attempts the hospital assignment email immediately after committing the assignment. Enable notification retries to recover queued or unsuccessful deliveries.
+
+| Job | Enable flag | Schedule variable | Default in Cairo |
+|---|---|---|---|
+| Audit cleanup | `AUDIT_LOG_CLEANUP_ENABLED` | `AUDIT_LOG_CLEANUP_CRON` | `0 2 * * *` |
+| OTP cleanup | `OTP_CLEANUP_ENABLED` | `OTP_CLEANUP_CRON` | `*/15 * * * *` |
+| Overdue reservations | `OVERDUE_RESERVATIONS_ENABLED` | `OVERDUE_RESERVATIONS_CRON` | `5 0 * * *` |
+| Appointment reminders | `APPOINTMENT_REMINDER_ENABLED` | `APPOINTMENT_REMINDER_CRON` | `0 18 * * *` |
+| Transfer alerts | `TRANSFER_ALERT_ENABLED` | `TRANSFER_ALERT_CRON` | `0 * * * *` |
+| Document review alerts | `DOCUMENT_REVIEW_ALERT_ENABLED` | `DOCUMENT_REVIEW_ALERT_CRON` | `0 9 * * *` |
+| Notification retries | `NOTIFICATION_RETRY_ENABLED` | `NOTIFICATION_RETRY_CRON` | `*/15 * * * *` |
+
+`CRON_TIMEZONE` defaults to `Africa/Cairo`. Reservation dates, reminder eligibility, and digest deduplication use Cairo calendar days. The transfer and document thresholds default to 24 and 48 hours and can be set with `TRANSFER_ALERT_THRESHOLD_HOURS` and `DOCUMENT_REVIEW_THRESHOLD_HOURS`. Audit retention uses `AUDIT_LOG_RETENTION_DAYS` and defaults to 90 days. `NOTIFICATION_MAX_RETRIES` accepts 0–5 and defaults to 5.
+
+Before enabling either staff digest, set `TRANSFER_ALERT_PATH` or `DOCUMENT_REVIEW_ALERT_PATH` to the corresponding frontend route under `CLIENT_URL`. Startup logs show which jobs registered. Job logs show counts and durations. Retry delays are 15, 30, 60, 120 and 240 minutes, with delivery picked up on the next retry tick. If a process exits after SMTP accepts an email and before the application records success, a retry can send a duplicate.
+
+Use `npm run test:jobs`, `npm run test:scheduler`, or `npm run test:notifications` for focused checks. See the [frontend handoff](docs/frontend-handoff-cron-jobs.md) for the reservation API and email link contract.
 
 ## Testing
 

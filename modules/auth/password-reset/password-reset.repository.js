@@ -44,12 +44,14 @@ class PasswordResetRepo {
     await query(sql, [email]);
   }
 
-  async cleanupConsumedAndExpiredOtps() {
+  async cleanupConsumedAndExpiredOtps({ batch = false } = {}) {
     const sql = `
       DELETE FROM password_reset_otps
       WHERE used = 1 OR expires_at < NOW()
+      ${batch ? "LIMIT 100" : ""}
     `;
-    await query(sql);
+    const result = await query(sql);
+    return result.affectedRows;
   }
 
   async updatePasswordAndConsumeOtp(email, hashedPassword) {

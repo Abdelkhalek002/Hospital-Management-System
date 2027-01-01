@@ -50,16 +50,27 @@ class Transfer extends Base {
     ]);
   }
 
-  async assignHospital(id, { hospital_id, notes }) {
+  async assignHospital(id, { hospital_id, notes }, connection, assignmentVersion) {
+    const [[current]] = await connection.execute(
+      "SELECT hospital_id, notes, status, assignment_version FROM transfers WHERE id = ? FOR UPDATE",
+      [id],
+    );
+    if (!current) return null;
+    if (current.assignment_version && current.status === "completed" &&
+        String(current.hospital_id) === String(hospital_id) && (notes == null || current.notes === notes)) {
+      return current.assignment_version;
+    }
     const sql = `
       UPDATE transfers 
       SET hospital_id = ?, 
           notes = COALESCE(?, notes), 
           status = 'completed', 
+          assignment_version = ?,
           updated_at = NOW() 
       WHERE id = ?
     `;
-    return await query(sql, [hospital_id, notes ?? null, id]);
+    await connection.execute(sql, [hospital_id, notes ?? null, assignmentVersion, id]);
+    return assignmentVersion;
   }
 
   async update(id, data) {
@@ -73,6 +84,7 @@ class Transfer extends Base {
     if (data.hospital_id !== undefined) {
       fields.push("hospital_id = ?");
       values.push(data.hospital_id);
+      fields.push("assignment_version = NULL");
     }
     if (data.notes !== undefined) {
       fields.push("notes = ?");
@@ -90,7 +102,7 @@ class Transfer extends Base {
     return await query(sql, values);
   }
 
-  async getTransferDetails(id) {
+  async getTransferDetails(id, connection) {
     const sql = `
       SELECT 
         transfers.id AS transfer_id,
@@ -123,7 +135,9 @@ class Transfer extends Base {
       WHERE transfers.id = ?
       LIMIT 1
     `;
-    return await queryOne(sql, [id]);
+    if (!connection) return await queryOne(sql, [id]);
+    const [rows] = await connection.execute(sql, [id]);
+    return rows[0] ?? null;
   }
 
   async index(params = {}) {

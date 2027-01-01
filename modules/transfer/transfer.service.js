@@ -4,7 +4,10 @@ import Base from "../../repositories/base.repository.js";
 import Transfer from "./transfer.repository.js";
 import { StatusCode } from "../../utils/status-codes.js";
 import ApiError from "../../utils/api-error.js";
-import { sendTransferNotificationMail } from "../../services/email.service.js";
+import { randomUUID } from "node:crypto";
+import { enqueueNotification } from "../../repositories/notification.repository.js";
+import { deliverNotification } from "../../services/notification.service.js";
+import { types } from "../../jobs/notification/notification-data.js";
 
 /**
  * Step 1: Counter converts a reservation into a transfer
@@ -38,7 +41,7 @@ export const initiateTransfer = async ({ reservation_id, transfer_reason, notes 
   const result = await transaction(async (connection) => {
     // Update reservation status to "محول"
     await connection.execute(
-      `UPDATE reservations SET status = 'محول', updated_at = NOW() WHERE id = ?`,
+      `UPDATE reservations SET status = 'محول', is_overdue = 0, updated_at = NOW() WHERE id = ?`,
       [reservation_id],
     );
 
@@ -86,31 +89,25 @@ export const assignHospital = async (transferId, { hospital_id, notes }) => {
     throw new ApiError("المستشفى الخارجية المحددة غير موجودة أو غير مفعلة", StatusCode.NOT_FOUND);
   }
 
-  // 3. Update transfer record
-  await new Transfer().assignHospital(transferId, {
-    hospital_id,
-    notes,
+  const repo = new Transfer();
+  const { details, notificationId } = await transaction(async (connection) => {
+    const context = await repo.assignHospital(transferId, { hospital_id, notes }, connection, randomUUID());
+    if (!context) throw new ApiError("بيانات طلب التحويل غير موجودة", StatusCode.NOT_FOUND);
+    const details = await repo.getTransferDetails(transferId, connection);
+    if (!details) throw new ApiError("بيانات طلب التحويل غير موجودة", StatusCode.NOT_FOUND);
+    if (!details.email || !details.user_id) return { details };
+    const notificationId = await enqueueNotification({
+      type: types.assignment, recipientType: "user", recipientId: details.user_id,
+      entityId: transferId, context,
+    }, connection);
+    return { details, notificationId };
   });
 
-  // 4. Get full transfer and recipient details for response and email notification
-  const details = await new Transfer().getTransferDetails(transferId);
-
-  // 5. Send email notification if user email exists
-  if (details?.email) {
+  if (notificationId) {
     try {
-      await sendTransferNotificationMail(
-        {
-          email: details.email,
-          username: details.username || details.patient_name,
-        },
-        {
-          hospital_name: details.hospital_name || hospital.hospital_name,
-          transfer_reason: details.transfer_reason,
-          notes: details.notes,
-        },
-      );
-    } catch (mailError) {
-      console.error("Transfer notification email could not be sent:", mailError.message);
+      await deliverNotification(notificationId);
+    } catch {
+      console.error("[Notifications] Could not process assignment notification", { id: notificationId });
     }
   }
 
