@@ -3,6 +3,8 @@ import { body } from "express-validator";
 import handleValidationErrors from "../../middlewares/validator.middleware.js";
 import * as customValidators from "../../utils/custom-validators.js";
 
+export const reservationDateError = "Reservation date must be today or a future date.";
+
 //@desc   limit reservations to 50 requests per day
 export const isLimitReached = (err, result) => {
   if (err) {
@@ -18,7 +20,9 @@ export const createRequestValidator = [
   body("date")
     .notEmpty()
     .withMessage("request date is required")
-    .custom(customValidators.isValidDate),
+    .bail()
+    .custom(customValidators.isValidDate)
+    .withMessage(reservationDateError),
   handleValidationErrors,
 ];
 export const updateRequestValidator = [
@@ -26,7 +30,9 @@ export const updateRequestValidator = [
   body("date")
     .notEmpty()
     .withMessage("date for new reservation is required")
-    .custom(customValidators.isValidDate),
+    .bail()
+    .custom(customValidators.isValidDate)
+    .withMessage(reservationDateError),
   body("examType")
     .custom(customValidators.isArabic)
     .isIn(["كشف جديد", "متابعة"])

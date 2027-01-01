@@ -108,7 +108,8 @@ Backend RESTful API for **Helwan University Hospital Management & Student Medica
 |   |-- rate-limit.service.js           # Express rate-limiting configurations
 |   `-- scheduler.service.js            # Node cron jobs for annual student deactivation
 |-- tests/
-|   `-- auth-signup-upload.test.js      # Integration test suite for signup and file uploads
+|   |-- unit/                          # Service tests grouped by module
+|   `-- integration/                   # MySQL and HTTP workflows
 |-- uploads/                            # Static disk persistence for media
 |   |-- admins/                         # Admin profile photos
 |   `-- students/                       # Student document folders (<username>/)
@@ -436,14 +437,19 @@ The API will be accessible at `http://localhost:7000/api/v1`.
 
 ## Testing
 
-The project uses Node.js's native test runner (`node:test`) and assertion library (`node:assert/strict`).
-
-Run the automated integration test suite:
+The unit tests use Node 24's built-in test runner and module mocks. Run them without a database, mail server, or application server.
 
 ```bash
-# Run tests with testing environment configuration
 npm test
+npm run test:auth
+npm run test:coverage
+npm run test:watch
+```
 
-# Or execute directly via Node test runner
-node --test tests/auth-signup-upload.test.js
+The other module commands are `test:admin`, `test:user`, `test:reservation`, `test:transfer`, `test:system-data`, and `test:log`. The coverage command reports line, branch, and function coverage for service code.
+
+Run the integration suite against a disposable MySQL database with the project migrations applied. Set `TEST_DB` to its database name and configure `DB_HOST`, `DB_USER`, and `DB_PASSWORD` for a test account with access to that database. Set `TEST_DB_PORT` if MySQL uses a port other than 3306. The runner rejects a missing `TEST_DB` and names that match `DEV_DB` or `PROD_DB`. The tests create their own fixtures, use a temporary upload directory, and disable email delivery.
+
+```bash
+npm run test:integration
 ```

@@ -1,14 +1,17 @@
+import "./setup.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import bcrypt from "bcrypt";
-import pool from "../config/db.js";
-import * as authService from "../modules/auth/auth.service.js";
-import { protect } from "../middlewares/auth.middleware.js";
-import { UserType } from "../utils/user-types.js";
-import { signToken } from "../modules/auth/jwt.service.js";
+import pool from "../../config/db.js";
+import * as authService from "../../modules/auth/auth.service.js";
+import { protect } from "../../middlewares/auth.middleware.js";
+import { UserType } from "../../utils/user-types.js";
+import { signToken } from "../../modules/auth/jwt.service.js";
 
 describe("Admin Inactivity and Status Isolation Tests", () => {
-  const testAdminEmail = `test_inactive_admin_${Date.now()}@example.com`;
+  const testAdminName = `test_admin_${randomUUID()}`;
+  const testAdminEmail = `${testAdminName}@example.test`;
   const testPassword = "Password123#";
   let adminId = null;
 
@@ -16,16 +19,20 @@ describe("Admin Inactivity and Status Isolation Tests", () => {
     const hashedPassword = await bcrypt.hash(testPassword, 10);
     const [result] = await pool.query(
       "INSERT INTO admins (username, email, password, role, status) VALUES (?, ?, ?, 'OBSERVER', 'inactive')",
-      [`test_admin_${Date.now()}`, testAdminEmail, hashedPassword],
+      [testAdminName, testAdminEmail, hashedPassword],
     );
     adminId = result.insertId;
   });
 
   after(async () => {
-    if (adminId) {
-      await pool.query("DELETE FROM admins WHERE id = ?", [adminId]);
+    try {
+      if (adminId) {
+        await pool.execute("DELETE FROM admin_log WHERE admin_id = ?", [adminId]);
+        await pool.execute("DELETE FROM admins WHERE id = ?", [adminId]);
+      }
+    } finally {
+      await pool.end();
     }
-    await pool.end();
   });
 
   it("1. Blocks inactive admin from logging in with 403 Forbidden", async () => {

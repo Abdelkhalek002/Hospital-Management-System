@@ -9,14 +9,24 @@
   },
   "scripts": {
     "start": "cross-env NODE_ENV=development nodemon server.js",
-    "test": "cross-env NODE_ENV=testing nodemon server.js",
+    "test": "node --experimental-test-module-mocks --test \"tests/unit/**/*.test.js\"",
     "dev": "nodemon server.js",
     "postinstall": "prisma generate",
     "prisma:studio": "prisma studio",
     "prisma:migrate": "prisma migrate dev",
     "prisma:generate": "prisma generate",
     "prisma:pull": "prisma db pull",
-    "prisma:seed": "prisma db seed"
+    "prisma:seed": "prisma db seed",
+    "test:auth": "node --experimental-test-module-mocks --test \"tests/unit/auth/*.test.js\"",
+    "test:admin": "node --experimental-test-module-mocks --test \"tests/unit/admin/*.test.js\"",
+    "test:user": "node --experimental-test-module-mocks --test \"tests/unit/user/*.test.js\"",
+    "test:reservation": "node --experimental-test-module-mocks --test \"tests/unit/reservation/*.test.js\"",
+    "test:transfer": "node --experimental-test-module-mocks --test \"tests/unit/transfer/*.test.js\"",
+    "test:system-data": "node --experimental-test-module-mocks --test \"tests/unit/system-data/*.test.js\"",
+    "test:log": "node --experimental-test-module-mocks --test \"tests/unit/log/*.test.js\"",
+    "test:integration": "cross-env NODE_ENV=testing node --test \"tests/integration/*.test.js\"",
+    "test:coverage": "node --experimental-test-module-mocks --experimental-test-coverage --test-coverage-include=\"modules/**/*.service.js\" --test \"tests/unit/**/*.test.js\"",
+    "test:watch": "node --experimental-test-module-mocks --test --watch \"tests/unit/**/*.test.js\""
   },
   "prisma": {
     "seed": "./prisma/seed.js"

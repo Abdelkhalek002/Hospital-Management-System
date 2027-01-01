@@ -6,10 +6,25 @@ export const isArabic = (value) => {
   return /^[؀-ۿـ\s]+$/u.test(value);
 };
 
-// To validate appointment date
+const cairoDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Cairo" });
+
 export const isValidDate = (value) => {
-  const timestamp = new Date(value).getTime();
-  return !Number.isNaN(timestamp) || timestamp <= Date.now();
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4}-\d{2}-\d{2})(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/.exec(value);
+  if (!match) return false;
+
+  const [, day, offset] = match;
+  const midnight = Date.parse(day);
+  // Date.parse rolls impossible dates such as February 30 into March.
+  if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== day) {
+    return false;
+  }
+
+  // Dates and local times already represent Cairo calendar days.
+  const timestamp = offset ? Date.parse(value.replace(" ", "T")) : midnight;
+  if (!Number.isFinite(timestamp)) return false;
+  const appointmentDay = offset ? cairoDay.format(timestamp) : day;
+  return appointmentDay >= cairoDay.format(Date.now());
 };
 
 // To check if the account is verified

@@ -1,28 +1,31 @@
+import "./setup.js";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { randomInt, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import os from "node:os";
 import path from "node:path";
 import fs from "node:fs/promises";
-import dotenv from "dotenv";
 
-dotenv.config();
+import pool from "../../config/db.js";
 
-// Ensure test email mode does not perform actual email delivery
-process.env.DISABLE_EMAIL = "true";
-
-import pool from "../config/db.js";
-
-const DEFAULT_PORT = Number(process.env.PORT) || 7000;
-let serverInstance = null;
-let baseUrl = `http://localhost:${DEFAULT_PORT}`;
-
-// Track created test users for cleanup
+let serverInstance;
+let baseUrl;
+let uploadRoot;
+const originalCwd = process.cwd();
+const lookupIds = {};
+const lookups = [
+  ["nationalityId", "nationality", "nationality_name"],
+  ["levelId", "levels", "level_name"],
+  ["govId", "governorates", "gov_name"],
+  ["facultyId", "faculties", "faculty_name"],
+];
 const testUsersToCleanup = new Set();
-const testDirsToCleanup = new Set();
 
 const generateTestCredentials = (prefix = "test") => {
-  const randomSuffix = Math.floor(10000000 + Math.random() * 90000000).toString();
-  const username = `${prefix}_${randomSuffix.slice(0, 5)}`;
-  const email = `${username}_${randomSuffix.slice(5)}@fci.helwan.edu.eg`;
+  const randomSuffix = String(randomInt(10_000_000, 100_000_000));
+  const username = `${prefix}_${randomSuffix}`;
+  const email = `${username}@fci.helwan.edu.eg`;
   const nationalId = `2990101${randomSuffix.slice(0, 7)}`;
   const phoneNumber = `010${randomSuffix}`;
 
@@ -35,10 +38,10 @@ const buildSignupFormData = ({
   nationalId,
   phoneNumber,
   password = "Pass1234#",
-  nationalityId = "1",
-  levelId = "5",
-  govId = "15",
-  facultyId = "10",
+  nationalityId = lookupIds.nationalityId,
+  levelId = lookupIds.levelId,
+  govId = lookupIds.govId,
+  facultyId = lookupIds.facultyId,
   gender = "ذكر",
   birthDate = "2000-01-01",
   photoField = "user_profile_photo",
@@ -78,55 +81,47 @@ const buildSignupFormData = ({
   return form;
 };
 
-const cleanupUser = async (email, username) => {
-  try {
-    await pool.query("DELETE FROM email_verification_otps WHERE email = ?", [email]);
-    await pool.query("DELETE FROM users WHERE email = ?", [email]);
-    if (username) {
-      const studentDir = path.join(process.cwd(), "uploads", "students", username);
-      await fs.rm(studentDir, { recursive: true, force: true });
-    }
-  } catch (error) {
-    console.error(`Error cleaning up test user ${email}:`, error.message);
-  }
-};
-
 describe("Signup File Upload Flow", () => {
   before(async () => {
-    // Check if external server is reachable; if not, spin up in-process app instance
-    try {
-      const ping = await fetch(`${baseUrl}/api/v1/auth/signup`, { method: "OPTIONS" });
-      if (!ping) throw new Error("Server not responding");
-    } catch {
-      const { default: app } = await import("../app.js");
-      serverInstance = app.listen(0);
-      const port = serverInstance.address().port;
-      baseUrl = `http://localhost:${port}`;
+    const fixtureName = `test-${randomUUID()}`;
+    for (const [key, table, column] of lookups) {
+      const [result] = await pool.execute(`INSERT INTO ${table} (${column}) VALUES (?)`, [fixtureName]);
+      lookupIds[key] = result.insertId;
     }
+    uploadRoot = await fs.mkdtemp(path.join(os.tmpdir(), "hospital-signup-test-"));
+    process.chdir(uploadRoot);
+    const { default: app } = await import("../../app.js");
+    serverInstance = app.listen(0, "127.0.0.1");
+    await once(serverInstance, "listening");
+    baseUrl = `http://127.0.0.1:${serverInstance.address().port}`;
   });
 
   after(async () => {
-    for (const item of testUsersToCleanup) {
-      await cleanupUser(item.email, item.username);
+    try {
+      if (serverInstance?.listening) {
+        await new Promise((resolve, reject) => {
+          serverInstance.close((error) => error ? reject(error) : resolve());
+        });
+      }
+      for (const { email } of testUsersToCleanup) {
+        await pool.execute("DELETE FROM email_verification_otps WHERE email = ?", [email]);
+        await pool.execute("DELETE FROM users WHERE email = ?", [email]);
+      }
+      for (const [key, table] of lookups) {
+        if (lookupIds[key]) await pool.execute(`DELETE FROM ${table} WHERE id = ?`, [lookupIds[key]]);
+      }
+    } finally {
+      process.chdir(originalCwd);
+      await Promise.all([
+        pool.end(),
+        uploadRoot && fs.rm(uploadRoot, { recursive: true, force: true }),
+      ]);
     }
-    for (const dir of testDirsToCleanup) {
-      await fs.rm(path.join(process.cwd(), "uploads", "students", dir), {
-        recursive: true,
-        force: true,
-      });
-    }
-
-    if (serverInstance) {
-      serverInstance.close();
-    }
-
-    await pool.end();
   });
 
   it("1. Successfully registers student with user_profile_photo and saves files correctly", async () => {
     const creds = generateTestCredentials("upld_p");
     testUsersToCleanup.add(creds);
-    testDirsToCleanup.add(creds.username);
 
     const form = buildSignupFormData({
       ...creds,
@@ -169,7 +164,6 @@ describe("Signup File Upload Flow", () => {
   it("2. Successfully registers student with PNG user_profile_photo", async () => {
     const creds = generateTestCredentials("upld_png");
     testUsersToCleanup.add(creds);
-    testDirsToCleanup.add(creds.username);
 
     const form = buildSignupFormData({
       ...creds,
@@ -234,10 +228,7 @@ describe("Signup File Upload Flow", () => {
     assert.equal(response.status, 400, "Expected HTTP 400 for missing photo");
     const json = await response.json();
     assert.equal(json.status, "fail");
-    assert.ok(
-      json.errors?.some((e) => e.includes("user profile photo is required")),
-      "Should report missing photo error",
-    );
+    assert.match(json.message, /user profile photo is required/);
   });
 
   it("5. Rejects signup when national_id_file is missing", async () => {
@@ -256,10 +247,7 @@ describe("Signup File Upload Flow", () => {
     assert.equal(response.status, 400, "Expected HTTP 400 for missing national ID file");
     const json = await response.json();
     assert.equal(json.status, "fail");
-    assert.ok(
-      json.errors?.some((e) => e.includes("national id file is required")),
-      "Should report missing national ID file error",
-    );
+    assert.match(json.message, /national id file is required/);
   });
 
   it("6. Rejects signup when fees_file is missing", async () => {
@@ -278,10 +266,7 @@ describe("Signup File Upload Flow", () => {
     assert.equal(response.status, 400, "Expected HTTP 400 for missing fees file");
     const json = await response.json();
     assert.equal(json.status, "fail");
-    assert.ok(
-      json.errors?.some((e) => e.includes("fees file is required")),
-      "Should report missing fees file error",
-    );
+    assert.match(json.message, /fees file is required/);
   });
 
   it("7. Rejects files exceeding the 10 MB limit", async () => {

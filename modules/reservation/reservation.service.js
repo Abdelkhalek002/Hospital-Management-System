@@ -2,7 +2,8 @@ import ApiError from "../../utils/api-error.js";
 import { StatusCode } from "../../utils/status-codes.js";
 import Reservation from "./reservation.repository.js";
 import Base from "../../repositories/base.repository.js";
-import { isLimitReached } from "./reservation.validator.js";
+import { isLimitReached, reservationDateError } from "./reservation.validator.js";
+import { isValidDate } from "../../utils/custom-validators.js";
 import { recordAuditLog } from "../../utils/audit-log.js";
 import { AuditAction } from "../../utils/audit-actions.js";
 import { queryOne } from "../../config/db-helpers.js";
@@ -29,6 +30,10 @@ export const createReservation = async (
   userId,
   { clinic_id, date, examType },
 ) => {
+  if (!isValidDate(date)) {
+    throw new ApiError(reservationDateError, StatusCode.BAD_REQUEST);
+  }
+
   // 1- check if reservation limit reached
   const results = await new Reservation().findByDate(date);
   if (isLimitReached(null, results)) {
@@ -71,6 +76,10 @@ export const updateReservation = async (
   reservationId,
   { clinic_id, date, examType, status, patient_name, national_id, phone_number },
 ) => {
+  if (date !== undefined && !isValidDate(date)) {
+    throw new ApiError(reservationDateError, StatusCode.BAD_REQUEST);
+  }
+
   const reservation = await new Reservation().findById(reservationId);
   if (!reservation) {
     throw new ApiError(
